@@ -1,6 +1,7 @@
 import type {Answers,Profile,Job} from "../types";
 import {isRecentObservation,type LocalJobs} from "../localJobs";
 import {matchJobs} from "./jobs";
+import {workAuthorization} from "./workAuthorization";
 import {advertisedSalary} from "./advertisedSalary";
 import {radarRoutes,routeKey,type RadarCountry} from "./routeRadar";
 import {ruleReviewHold,countryRuleHold} from "./policyOperations";
@@ -41,7 +42,7 @@ export function sponsorshipEvidence(job:Job,snapshot:LocalJobs,now:number){
  const e=snapshot.evidence.get(job.id);
  if(!e||!isRecentObservation(snapshot.generatedAt,now)||!isRecentObservation(e.observedAt,now)||!isRecentObservation(e.descriptionCheckedAt,now)||e.sourceUrl!==job.url)return {state:"unknown" as const,reason:"No fresh vacancy description evidence"};
  if(e.negative)return {state:e.positive?"conditional" as const:"excluded" as const,reason:e.positive?"Conflicting imported wording":e.negative};
- if(e.positive&&job.visa==="explicit")return {state:"explicit_wording" as const,reason:e.positive};
+ if(workAuthorization(job,e,true).sponsorship==="explicit_wording")return {state:"explicit_wording" as const,reason:e.positive};
  if(e.positive)return {state:"conditional" as const,reason:e.positive};
  if(e.relocation)return {state:"relocation_only" as const,reason:e.relocation};
  return {state:"unknown" as const,reason:"No explicit vacancy wording"};
@@ -59,12 +60,13 @@ export function assessJobOpportunities(snapshot:LocalJobs|null,profile:Profile,a
   const e=snapshot.evidence.get(job.id);
   const fresh=!!e&&isRecentObservation(snapshot.generatedAt,now)&&isRecentObservation(e.observedAt,now)&&isRecentObservation(e.descriptionCheckedAt,now);
   const salaries=advertisedSalary(job.countries,job.salary,fresh,today).filter(s=>routes.some(r=>!r.hold&&(s.rule.id.startsWith("de-")&&routeKey(r.route)==="germany:blue"||s.rule.id.startsWith("nl-blue")&&routeKey(r.route)==="netherlands:blue"||s.rule.id.startsWith("nl-")&&!s.rule.id.startsWith("nl-blue")&&routeKey(r.route)==="netherlands:hsm")));
-  const blocked=job.visa==="blocked"||job.visa==="employer-no"||sponsor.state==="excluded";
-  const supported=routes.some(r=>!r.hold),salaryBelow=salaries.length>0&&salaries.every(s=>s.status==="advertised_below");
-  const status=blocked?"excluded":m.languageBlock.length?"language_review":!fresh?"stale_or_unknown":salaryBelow?"salary_review":sponsor.state==="explicit_wording"&&supported&&m.matchedSkills.length>0?"review_priority":"evidence_needed";
-  const action=blocked?"Do not prioritise without resolving restrictive wording":m.languageBlock.length?"Check required language against your actual proficiency":!fresh?"Reopen the original vacancy and verify availability and description":salaryBelow?"Advertised range is below all compared floors; verify applicable criterion and contract":!supported?"No current supported vacancy-specific route; investigate official rules first":sponsor.state!=="explicit_wording"?"Ask employer about role-specific sponsorship":!salaries.length?"Confirm applicable immigration route and contractual salary":"Verify salary criterion, contract, employer and immigration conditions";
-  return {job,match:m,sponsor,routes,salaries,status,action,fresh};
- }).sort((a,b)=>{const order=["review_priority","evidence_needed","stale_or_unknown","salary_review","language_review","excluded"];return order.indexOf(a.status)-order.indexOf(b.status)||b.match.score-a.match.score||a.job.id.localeCompare(b.job.id);});
+  const authorization=workAuthorization(job,e,fresh);
+  const blocked=authorization.restriction==="restriction_wording" || (job.visa==="blocked"||job.visa==="employer-no"||sponsor.state==="excluded") && !(authorization.country==="DE" && authorization.restriction==="sponsorship_refusal");
+  const supported=routes.some(r=>!r.hold)||authorization.country==="SE"&&!!authorization.context,salaryBelow=salaries.length>0&&salaries.every(s=>s.status==="advertised_below");
+  const status=blocked?"excluded":m.languageBlock.length?"language_review":!fresh?"stale_or_unknown":salaryBelow?"salary_review":sponsor.state==="explicit_wording"&&supported&&m.matchedSkills.length>0?"review_priority":authorization.context&&["DE","SE"].includes(country)&&m.matchedSkills.length>0&&supported&&authorization.restriction==="unknown"?"pathway_review":"evidence_needed";
+  const action=blocked?"Do not prioritise without resolving restrictive wording":m.languageBlock.length?"Check required language against your actual proficiency":!fresh?"Reopen the original vacancy and verify availability and description":salaryBelow?"Advertised range is below all compared floors; verify applicable criterion and contract":!supported?"No current supported vacancy-specific route; investigate official rules first":sponsor.state!=="explicit_wording"?(authorization.context?"Confirm employer willingness and participation in the applicable work authorisation process":"Ask employer about role-specific sponsorship"):!salaries.length?"Confirm applicable immigration route and contractual salary":"Verify salary criterion, contract, employer and immigration conditions";
+  return {job,match:m,sponsor,authorization,routes,salaries,status,action,fresh};
+ }).sort((a,b)=>{const order=["review_priority","pathway_review","evidence_needed","stale_or_unknown","salary_review","language_review","excluded"];return order.indexOf(a.status)-order.indexOf(b.status)||b.match.score-a.match.score||a.job.id.localeCompare(b.job.id);});
 }
 
 export type OpportunityNotice={key:string;title:string;company:string;url:string;firstSeen:string;read:boolean;active:boolean};

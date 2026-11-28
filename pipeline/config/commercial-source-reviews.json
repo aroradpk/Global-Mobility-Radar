@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "reviewed": "2026-11-29",
+  "commercialDeliveryEnabled": false,
+  "sources": [
+    {
+      "id": "government:se:jobsearch",
+      "country": "SE",
+      "owner": "Arbetsförmedlingen",
+      "url": "https://data.arbetsformedlingen.se/dataservice/jobsearch/",
+      "license": "CC0",
+      "status": "approved_bounded_evaluation",
+      "access": "public no key; runtime robots gate",
+      "cost": "zero API fee; quota and runtime reliability not yet measured",
+      "retention": "minimal permitted ad facts/excerpts; no contact fields; private evaluation",
+      "commercial": "CC0 data licence permits reuse; paid service operation not approved",
+      "next": "repeat bounded search and validate employer links"
+    },
+    {
+      "id": "government:se:jobstream",
+      "country": "SE",
+      "owner": "Arbetsförmedlingen",
+      "url": "https://data.arbetsformedlingen.se/dataservice/jobstream/",
+      "license": "CC0",
+      "status": "evaluation_only",
+      "access": "public no key; snapshot and stream documentation",
+      "cost": "zero API fee; storage and request budget unknown",
+      "next": "verify bounded snapshot/delta contract, explicit removal and rate limits before activating"
+    },
+    {
+      "id": "government:de:hr-ba-xml",
+      "country": "DE",
+      "owner": "Bundesagentur für Arbeit",
+      "url": "https://www.arbeitsagentur.de/unternehmen/arbeitskraefte/hr-ba-xml-schnittstelle",
+      "license": "agreement required",
+      "status": "permission_required",
+      "next": "confirm eligibility and receive-only feed, fees, retention and commercial placement scope"
+    },
+    {
+      "id": "government:nl:ind",
+      "country": "NL",
+      "owner": "IND",
+      "url": "https://ind.nl/en/public-register-recognised-sponsors/public-register-work",
+      "status": "evaluation_only",
+      "next": "manual factual reference; check automation/reuse terms and exact entity; not vacancy supply"
+    },
+    {
+      "id": "institution:eures",
+      "country": "EU",
+      "owner": "European Labour Authority",
+      "url": "https://eures.europa.eu/eures-services/how-become-eures-partner-member_en",
+      "status": "permission_required",
+      "next": "national admission eligibility and free-to-worker service obligations; defer"
+    },
+    {
+      "id": "provider:adzuna",
+      "country": "DE/NL",
+      "owner": "Adzuna",
+      "url": "https://developer.adzuna.com/docs/terms_of_service",
+      "status": "evaluation_only",
+      "next": "14-day internal evaluation only after account/terms; written licence for revenue/lead service; quote unknown"
+    },
+    {
+      "id": "provider:ats",
+      "country": "DE/NL/SE",
+      "owner": "Individual employers",
+      "status": "permission_required",
+      "next": "employer-specific agreement; no registry activation"
+    }
+  ]
+}

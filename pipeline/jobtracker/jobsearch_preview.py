@@ -9,13 +9,14 @@ import urllib.parse
 import urllib.request
 import urllib.robotparser
 from pathlib import Path
+from . import families, scoring, source_policy
 
 HOST = 'https://jobsearch.api.jobtechdev.se'
 SOURCE = 'government:se:jobsearch'
 LICENSE = 'https://data.arbetsformedlingen.se/dataservice/jobsearch/'
 AGENT = 'GlobalMobilityRadar/1.0'
 MAX_BYTES = 5 * 1024 * 1024
-QUERIES = ('software engineer', 'javascript', 'systemutvecklare')
+QUERIES = ('javascript', 'java spring', 'python data')
 FIELDS = ['id', 'title', 'company', 'location', 'countries', 'url', 'posted', 'firstSeen',
           'family', 'seniority', 'remote', 'visa', 'registerIn', 'skills', 'langs', 'salary']
 
@@ -75,7 +76,8 @@ def snapshot(payload, now):
         addr = hit.get('workplace_address')
         if not isinstance(addr, dict) or clean(addr.get('country')).lower() not in ('sverige', 'sweden'):
             continue
-        if not title or not company or not re.search(r'\b(?:software|developer|utvecklare|systemutvecklare|programmerare|javascript|full[ -]?stack)\b', title, re.I):
+        family = families.job_family(title) or ('software' if re.search(r'\b(?:systemutvecklare|programmerare|mjukvaruutvecklare)\b', title, re.I) else None)
+        if not title or not company or family not in ('software', 'data', 'devops'):
             continue
         url = 'https://arbetsformedlingen.se/platsbanken/annonser/' + ident
         if hit.get('webpage_url') != url:
@@ -96,10 +98,18 @@ def snapshot(payload, now):
         posted = clean(hit.get('publication_date'), 10)
         if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', posted):
             posted = ''
+        description = hit.get('description')
+        plain = description.get('text') if isinstance(description, dict) else None
+        checked = isinstance(plain, str) and bool(plain.strip()) and len(plain) <= 100000
+        text = plain if checked else ''
+        pos, rel, neg = scoring.visa_signals(text)
+        # Do not retain entire descriptions or contact fields. Wording remains unverified.
+        pos, rel, neg = (clean(' | '.join(v), 500) for v in (pos, rel, neg))
+        visa = source_policy.vacancy_signal(pos, rel, neg, checked)
         rows.append([uid, title, company, (location + ', Sweden').strip(', '), ['SE'], url, posted,
-                     stamp[:10], 'software', 'unspecified', 0, 'unknown', [], [], [], ''])
+                     stamp[:10], family, scoring.seniority(title), 0, visa, [], families.skills(title + ' ' + text), families.required_languages(text), ''])
         evidence[uid] = {'sourceId': SOURCE, 'sourceUrl': url, 'observedAt': stamp,
-                         'descriptionCheckedAt': '', 'positive': '', 'negative': '', 'relocation': '',
+                         'descriptionCheckedAt': stamp if checked else '', 'positive': pos, 'negative': neg, 'relocation': rel,
                          'status': 'unverified_lead'}
     return {'generatedAt': stamp, 'fields': FIELDS, 'rows': rows, 'evidence': evidence}
 

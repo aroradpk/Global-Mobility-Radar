@@ -94,3 +94,12 @@ class JobSearchTests(unittest.TestCase):
             self.assertTrue(preview.run_refresh(out, health, get, NOW))
             self.assertEqual(json.loads(health.read_text())['coverage'], 'bounded_search_not_exhaustive')
             self.assertEqual(json.loads(out.read_text())['rows'], [])
+
+    def test_description_extracts_skills_and_restrictions(self):
+        hit = {**HIT, 'description': {'text': 'JavaScript React Node.js. Must already have the right to work.'}}
+        result = preview.snapshot({'hits': [hit]}, NOW)
+        row = dict(zip(result['fields'], result['rows'][0]))
+        self.assertIn('javascript', row['skills'])
+        self.assertEqual(row['visa'], 'blocked')
+        self.assertTrue(result['evidence'][row['id']]['descriptionCheckedAt'])
+
