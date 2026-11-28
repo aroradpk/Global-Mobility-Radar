@@ -2,9 +2,41 @@
 import argparse
 import datetime as dt
 import json
+import hashlib
 import time
 from pathlib import Path
 from . import jobsearch_preview as preview
+
+def is_expired(hit, now):
+    if not isinstance(hit, dict):
+        return False
+    try:
+        deadline = dt.datetime.fromisoformat(hit["application_deadline"].replace("Z","+00:00"))
+        if deadline.tzinfo is None:
+            from zoneinfo import ZoneInfo
+            deadline = deadline.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
+        return deadline <= now
+    except (KeyError, AttributeError, ValueError, TypeError):
+        return False
+
+def fingerprints(snapshot):
+    """Compare only normalised content; not authoritative job publication or removal."""
+    fields = snapshot["fields"]
+    result = {}
+    for row in snapshot["rows"]:
+        job = dict(zip(fields,row))
+        job.pop("firstSeen",None)
+        e = snapshot["evidence"][job["id"]]
+        stable = {k:e.get(k,"") for k in ("sourceId","sourceUrl","positive","negative","relocation","status")}
+        stable["descriptionObserved"] = bool(e.get("descriptionCheckedAt"))
+        result[job["id"]] = hashlib.sha256(json.dumps([job,stable],sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+    return result
+
+def compare_observations(previous,current):
+    old,new = fingerprints(previous),fingerprints(current)
+    return {"newlyObserved":len(new.keys()-old.keys()),
+            "changedNormalisedFacts":sum(old[k]!=new[k] for k in old.keys()&new.keys()),
+            "notReobservedClosureUnknown":len(old.keys()-new.keys())}
 
 def observe(getter=preview.get, now=None):
     now = now or dt.datetime.now(dt.timezone.utc)
@@ -16,7 +48,9 @@ def observe(getter=preview.get, now=None):
         try:
             raw = preview.fetch_search(query, getter)
             snap = preview.snapshot(raw, now)
-            checks.append({"query": query, "status": "success", "raw": len(raw["hits"]), "retained": len(snap["rows"])})
+            removed = sum(isinstance(h, dict) and h.get("removed") is True for h in raw["hits"])
+            expired = sum(is_expired(h, now) for h in raw["hits"])
+            checks.append({"query": query, "status": "success", "raw": len(raw["hits"]), "retained": len(snap["rows"]), "removedFlagObservations": removed, "expiredDeadlineObservations": expired})
             for row in snap["rows"]:
                 if row[0] in rows:
                     duplicates += 1
@@ -52,13 +86,19 @@ def main():
     if not evaluation_allowed(dt.datetime.now(dt.timezone.utc).date()):
         parser.exit(2, "Source evaluation not approved or review expired.\n")
     report, snapshot = observe()
-    print("FEASIBILITY_REPORT " + json.dumps(report, sort_keys=True))
     if not args.summary_only:
         folder = Path(__file__).resolve().parent.parent / "data" / "feasibility"
         stamp = report["checkedAt"].replace(":", "")
-        preview.atomic_json(folder / (stamp + "-report.json"), report)
+        prior = sorted(p for p in folder.glob("*-snapshot.json") if p.name < stamp + "-snapshot.json")
+        if report["complete"] and prior:
+            try:
+                report["comparisonToPreviousCompleteObservation"] = compare_observations(json.loads(prior[-1].read_text(encoding="utf-8")),snapshot)
+            except (OSError,ValueError,TypeError,KeyError):
+                report["comparisonToPreviousCompleteObservation"] = "unavailable"
         if report["complete"]:
             preview.atomic_json(folder / (stamp + "-snapshot.json"), snapshot)
+        preview.atomic_json(folder / (stamp + "-report.json"), report)
+    print("FEASIBILITY_REPORT " + json.dumps(report, sort_keys=True))
     # Failure must not be mistaken for zero supply.
     if not report["complete"]:
         raise SystemExit(1)

@@ -103,27 +103,3 @@ jobs:
         working-directory: tools/browser
         run: npm test
 
-  feasibility-one-shot:
-    if: github.ref == 'refs/heads/development/commercial-feasibility-sprint-01'
-    runs-on: ubuntu-latest
-    timeout-minutes: 4
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
-        with:
-          python-version: "3.12"
-      - name: Bounded CC0 evaluation (ephemeral ignored data only)
-        working-directory: pipeline
-        run: python -m jobtracker.feasibility_sprint --live
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: "22"
-      - name: Match current observations using existing engine
-        working-directory: site
-        run: |
-          npm ci --ignore-scripts --no-audit --no-fund
-          export GMR_FEASIBILITY_SNAPSHOT="$(find ../pipeline/data/feasibility -name '*-snapshot.json' -print -quit)"
-          test -n "$GMR_FEASIBILITY_SNAPSHOT"
-          npm test -- tools/feasibility-live.test.mjs

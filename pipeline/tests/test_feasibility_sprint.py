@@ -21,3 +21,21 @@ class FeasibilityTests(unittest.TestCase):
         self.assertFalse(report['complete'])
         self.assertEqual(len(report['checks']), 3)
         self.assertTrue(all(c['status']=='failed' for c in report['checks']))
+
+    def test_explicit_deadline_and_removal_counts(self):
+        expired = {**HIT,'id':'124','application_deadline':'2020-01-01'}
+        removed = {**HIT,'id':'125','removed':True}
+        def get(url, limit):
+            return b'User-agent: *\nDisallow:' if url.endswith('/robots.txt') else json.dumps({'hits':[HIT,expired,removed]}).encode()
+        report, _ = sprint.observe(get, NOW)
+        self.assertEqual(report['checks'][0]['removedFlagObservations'],1)
+        self.assertEqual(report['checks'][0]['expiredDeadlineObservations'],1)
+        self.assertEqual(report['uniqueObserved'],1)
+
+    def test_observation_change_is_not_authoritative_closure(self):
+        from jobtracker import jobsearch_preview as preview
+        old = preview.snapshot({'hits':[HIT]},NOW)
+        new = preview.snapshot({'hits':[{**HIT,'headline':'Senior Software Engineer'}]},NOW+dt.timedelta(days=1))
+        self.assertEqual(sprint.compare_observations(old,new),{'newlyObserved':0,'changedNormalisedFacts':1,'notReobservedClosureUnknown':0})
+        empty = preview.snapshot({'hits':[]},NOW)
+        self.assertEqual(sprint.compare_observations(old,empty)['notReobservedClosureUnknown'],1)
