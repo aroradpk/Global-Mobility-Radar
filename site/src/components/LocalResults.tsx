@@ -10,6 +10,7 @@ import type { Answers, Profile } from "../types";
 import JobScreeningPanel from "./JobScreeningPanel";
 import {jobTarget,type Target} from "../engine/applicationTracker";
 import { advertisedSalary } from "../engine/advertisedSalary";
+import {workAuthorization} from "../engine/workAuthorization";
 
 const SIGNAL: Record<string, string> = {
   explicit: "Imported explicit wording", conditional: "Imported conditional signal",
@@ -26,10 +27,10 @@ export default function LocalResults({ profile, answers, onBack,onEditProfile,on
   const order = useMemo(() => answers.targets.length ? answers.targets : COUNTRIES.map(c => c.code), [answers.targets]);
   const countrySet = useMemo(() => new Set(order), [order]);
   const matches = useMemo(() => matchJobs(
-    (snapshot?.jobs ?? []).filter(j => !["blocked", "employer-no"].includes(j.visa) && j.countries.some(c => countrySet.has(c))).map(j => ({...j, visa: "unknown" as const, registerIn: []})),
+    (snapshot?.jobs ?? []).filter(j => j.countries.some(c => countrySet.has(c)) && (!["blocked", "employer-no"].includes(j.visa) || (j.countries.length===1 && j.countries[0]==="DE" && workAuthorization(j,snapshot?.evidence.get(j.id),!!snapshot&&isRecentObservation(snapshot.generatedAt)&&isRecentObservation(snapshot.evidence.get(j.id)?.descriptionCheckedAt??"")&&isRecentObservation(snapshot.evidence.get(j.id)?.observedAt??"")).restriction==="sponsorship_refusal"))).map(j => ({...j, visa: "unknown" as const, registerIn: []})),
     profile, answers, order, new Set(), 30000, true,
   ), [snapshot, profile, answers, order, countrySet]);
-  const originalSignals = useMemo(() => new Map(snapshot?.jobs.map(j => [j.id, j.visa]) ?? []), [snapshot]);
+  const originalSignals = useMemo(() => new Map(snapshot?.jobs.map(j => [j.id, j]) ?? []), [snapshot]);
   const filtered = matches.filter(m => (m.job.title + " " + m.job.company + " " + m.job.location).toLowerCase().includes(query.toLowerCase()));
   async function read(file: File) {
     setError(""); setBusy(true);
@@ -68,14 +69,15 @@ export default function LocalResults({ profile, answers, onBack,onEditProfile,on
       {snapshot && !filtered.length && <p>No matching leads in this snapshot.</p>}
       {filtered.slice(0, limit).map(m => {
         const e = snapshot?.evidence.get(m.job.id);
-        const originalSignal = originalSignals.get(m.job.id) ?? "unknown";
+        const original = originalSignals.get(m.job.id) ?? m.job;
+        const originalSignal = original.visa;
         const descriptionRecent = !!e && isRecentObservation(e.descriptionCheckedAt);
         const observationRecent = !!e && isRecentObservation(e.observedAt);
         const salaryChecks = advertisedSalary(m.job.countries, m.job.salary, observationRecent && descriptionRecent, new Date().toISOString().slice(0,10));
         return <article className="card" key={m.job.id}>
         <h3><a href={m.job.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{m.job.title}</a></h3>
         <p>{m.job.company} · {m.job.location || m.job.countries.join(", ")} · Rank score: {m.score}</p>
-        <p>{descriptionRecent && observationRecent ? SIGNAL[originalSignal] ?? "Unknown" : "Unknown / stale evidence"} — not verified · Salary: {m.job.salary || "Unknown"}</p>
+        <p>{descriptionRecent && observationRecent && snapshot && isRecentObservation(snapshot.generatedAt) ? (originalSignal==="explicit"&&workAuthorization(original,e,true).sponsorship!=="explicit_wording"?"Imported support/willingness wording — not explicit sponsorship":originalSignal==="blocked"&&original.countries[0]==="DE"?"Sponsorship refusal — check employer documentation":SIGNAL[originalSignal] ?? "Unknown") : "Unknown / stale evidence"} — not verified · Salary: {m.job.salary || "Unknown"}</p>
         {salaryChecks.length ? <details><summary>Indicative advertised salary comparison (not eligibility)</summary><ul>{salaryChecks.map(({rule,status}) => <li key={rule.id}>{rule.label}: {status === "advertised_at_or_above" ? "advertised amount at or above floor" : status === "advertised_below" ? "advertised range below floor" : "advertised range crosses floor"} — <a href={rule.source} target="_blank" rel="noopener noreferrer">official criteria</a></li>)}</ul><p>Unverified advertisement only. Confirm contract, qualifying pay components and applicable criterion separately.</p></details> : <p>Automatic salary comparison: unknown or unsupported; manual review required.</p>}
         {e?.sourceId === "government:se:jobsearch" && <p>Source: <a href="https://data.arbetsformedlingen.se/dataservice/jobsearch/" target="_blank" rel="noopener noreferrer">Swedish Public Employment Service JobSearch (CC0)</a>. Government-portal lead, not direct employer verification.</p>}
         {e ? <details><summary>Imported source evidence</summary>

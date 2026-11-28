@@ -16,3 +16,5 @@ Root MIT copyright William Benett preserved. Lockfile metadata site: MIT 156, Ap
 
 ## Acceptance
 Original 0/16 accepted; commercial 0/8 fully accepted. Source rights and mechanism context partial; live coverage/14 days, permitted data, demand, paid service, payment/legal checks remain blocked/unvalidated. No expenditure authorised. Next: repeat bounded actual observation; compare real persona matches; evaluate authorised NL/DE sources and JobStream lifecycle.
+
+- Actual bounded source check 46192662401/job/141126810478 at 2026-11-28T21:39:17Z: 3/3 queries successful, 60 raw, 30 retained, 29 unique (1 duplicate), 9.22s; no raw vacancy data retained, no ongoing coverage. Added synthetic A/B/C persona benchmark and explicit ephemeral live comparison against same TS matching engine. Registry gate checks evaluation status and review age before network; routine CI live test skipped. CC-BY-4.0 dependency is caniuse-lite 1.0.30001828; attribution review pending. Second one-shot for end-to-end matching only, not a second observation day. No paid services. CI pending.

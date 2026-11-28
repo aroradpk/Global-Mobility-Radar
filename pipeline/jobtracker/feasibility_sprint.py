@@ -32,6 +32,15 @@ def observe(getter=preview.get, now=None):
     snapshot = {"generatedAt": stamp,"fields": preview.FIELDS,"rows": list(rows.values()),"evidence": evidence}
     return report, snapshot
 
+def evaluation_allowed(today):
+    registry = json.loads((Path(__file__).resolve().parent.parent / "config" / "commercial-source-reviews.json").read_text(encoding="utf-8"))
+    entries = [s for s in registry["sources"] if s["id"] == preview.SOURCE]
+    reviewed = dt.date.fromisoformat(registry["reviewed"])
+    return (registry["version"] == 1 and registry["commercialDeliveryEnabled"] is False
+            and len(entries) == 1 and entries[0]["status"] == "approved_bounded_evaluation"
+            and entries[0]["license"] == "CC0" and entries[0]["url"] == preview.LICENSE
+            and 0 <= (today - reviewed).days <= 90)
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true")
@@ -40,6 +49,8 @@ def main():
     if not args.live:
         print("Dry run; no requests made.")
         return
+    if not evaluation_allowed(dt.datetime.now(dt.timezone.utc).date()):
+        parser.exit(2, "Source evaluation not approved or review expired.\n")
     report, snapshot = observe()
     print("FEASIBILITY_REPORT " + json.dumps(report, sort_keys=True))
     if not args.summary_only:
