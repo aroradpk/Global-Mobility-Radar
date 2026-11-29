@@ -83,6 +83,7 @@ export default function LocalResults({ profile, answers, onBack,onEditProfile,on
         {e ? <details><summary>Imported source evidence</summary>
           <p>Source: {e.sourceId} · Listing observation: {e.observedAt} ({observationRecent ? "recent" : "stale or invalid"})</p>
           <p>Description observation: {e.descriptionCheckedAt || "Unknown"}</p>
+          {e.deadlineAt && <p>Imported advertised deadline (UTC): {e.deadlineAt}{Date.parse(e.deadlineAt)<=Date.now() ? " — elapsed; do not apply without renewed employer confirmation" : " — not independently verified"}</p>}
           <p>Evidence is supplied by the imported file, not independently checked by the browser.</p>
           {e.positive && <p>Positive wording: {e.positive}</p>}
           {e.negative && <p>Restrictive wording: {e.negative}</p>}
