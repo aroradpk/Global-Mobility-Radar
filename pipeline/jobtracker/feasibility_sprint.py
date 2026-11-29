@@ -27,7 +27,7 @@ def fingerprints(snapshot):
         job = dict(zip(fields,row))
         job.pop("firstSeen",None)
         e = snapshot["evidence"][job["id"]]
-        stable = {k:e.get(k,"") for k in ("sourceId","sourceUrl","positive","negative","relocation","status")}
+        stable = {k:e.get(k,"") for k in ("sourceId","sourceUrl","positive","negative","relocation","status","deadlineAt")}
         stable["descriptionObserved"] = bool(e.get("descriptionCheckedAt"))
         result[job["id"]] = hashlib.sha256(json.dumps([job,stable],sort_keys=True,ensure_ascii=False).encode()).hexdigest()
     return result
@@ -44,24 +44,34 @@ def observe(getter=preview.get, now=None):
     checks = []
     rows, evidence = {}, {}
     duplicates = 0
+    tombstones, conflicts = set(), set()
     for query in preview.QUERIES:
         try:
             raw = preview.fetch_search(query, getter)
             snap = preview.snapshot(raw, now)
+            removed_ids = {preview.SOURCE + ":" + str(h.get("id")) for h in raw["hits"] if isinstance(h,dict) and h.get("removed") is True and str(h.get("id","")).isdigit()}
+            expired_ids = {preview.SOURCE + ":" + str(h.get("id")) for h in raw["hits"] if is_expired(h,now) and str(h.get("id","")).isdigit()}
+            tombstones.update(removed_ids | expired_ids)
             removed = sum(isinstance(h, dict) and h.get("removed") is True for h in raw["hits"])
             expired = sum(is_expired(h, now) for h in raw["hits"])
             checks.append({"query": query, "status": "success", "raw": len(raw["hits"]), "retained": len(snap["rows"]), "removedFlagObservations": removed, "expiredDeadlineObservations": expired})
             for row in snap["rows"]:
                 if row[0] in rows:
                     duplicates += 1
+                    if rows[row[0]] != row or evidence[row[0]] != snap["evidence"][row[0]]:
+                        conflicts.add(row[0])
                 rows[row[0]] = row
                 evidence[row[0]] = snap["evidence"][row[0]]
         except (OSError, ValueError, TypeError) as exc:
             checks.append({"query": query, "status": "failed", "errorType": type(exc).__name__})
+    suppressed = (tombstones | conflicts) & rows.keys()
+    for uid in suppressed:
+        del rows[uid]
+        del evidence[uid]
     stamp = now.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     complete = all(c["status"] == "success" for c in checks)
     report = {"source": preview.SOURCE, "country": "SE", "checkedAt": stamp, "scope": "bounded evaluation, not exhaustive",
-              "checks": checks, "complete": complete, "uniqueObserved": len(rows), "duplicateObservations": duplicates,
+              "checks": checks, "complete": complete, "uniqueObserved": len(rows), "duplicateObservations": duplicates, "suppressedConflictingOrClosedIds": len(suppressed),
               "seconds": round(time.monotonic()-start, 2), "commercialDelivery": False}
     snapshot = {"generatedAt": stamp,"fields": preview.FIELDS,"rows": list(rows.values()),"evidence": evidence}
     return report, snapshot

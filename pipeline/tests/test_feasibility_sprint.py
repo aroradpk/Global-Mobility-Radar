@@ -39,3 +39,27 @@ class FeasibilityTests(unittest.TestCase):
         self.assertEqual(sprint.compare_observations(old,new),{'newlyObserved':0,'changedNormalisedFacts':1,'notReobservedClosureUnknown':0})
         empty = preview.snapshot({'hits':[]},NOW)
         self.assertEqual(sprint.compare_observations(old,empty)['notReobservedClosureUnknown'],1)
+
+    def test_removal_in_another_query_overrides_observed_open(self):
+        calls = 0
+        def get(url, limit):
+            nonlocal calls
+            if url.endswith('/robots.txt'):
+                return b'User-agent: *\nDisallow:'
+            calls += 1
+            return json.dumps({'hits':[HIT if calls==1 else {**HIT,'removed':True}]}).encode()
+        report, snap = sprint.observe(get,NOW)
+        self.assertEqual(report['suppressedConflictingOrClosedIds'],1)
+        self.assertEqual(snap['rows'],[])
+
+    def test_conflicting_duplicate_is_not_silently_overwritten(self):
+        calls = 0
+        def get(url, limit):
+            nonlocal calls
+            if url.endswith('/robots.txt'):
+                return b'User-agent: *\nDisallow:'
+            calls += 1
+            return json.dumps({'hits':[HIT if calls==1 else {**HIT,'headline':'Senior Software Engineer'}]}).encode()
+        report, snap = sprint.observe(get,NOW)
+        self.assertEqual(report['suppressedConflictingOrClosedIds'],1)
+        self.assertEqual(snap['rows'],[])

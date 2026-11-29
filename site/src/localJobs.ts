@@ -7,7 +7,7 @@ const FIELDS = ["id", "title", "company", "location", "countries", "url", "poste
 const VISAS: Visa[] = ["explicit", "conditional", "register", "employer-yes", "relocation", "unknown", "blocked", "employer-no"];
 export interface LocalEvidence {
   sourceId: string; sourceUrl: string; observedAt: string; descriptionCheckedAt: string;
-  positive: string; negative: string; relocation: string; status: "unverified_lead";
+  positive: string; negative: string; relocation: string; status: "unverified_lead"; deadlineAt?: string;
 }
 export interface LocalJobs { generatedAt: string; jobs: Job[]; duplicateCount: number; evidence: Map<string, LocalEvidence> }
 
@@ -45,7 +45,9 @@ function parseEvidence(value: unknown, jobs: Job[], generatedAt: string): Map<st
     const observed = Date.parse(observedAt), checked = Date.parse(descriptionCheckedAt);
     if (e.status !== "unverified_lead" || !sourceId.trim() || sourceUrl !== job.url || !Number.isFinite(observed) || observed > Date.parse(generatedAt) + 300000 ||
         (descriptionCheckedAt ? !Number.isFinite(checked) || checked > observed : !!(positive || negative || relocation))) throw new Error("Invalid observation evidence");
-    evidence.set(id, {sourceId, sourceUrl, observedAt, descriptionCheckedAt, positive, negative, relocation, status: "unverified_lead"});
+    const deadlineAt = e.deadlineAt === undefined ? undefined : text(e.deadlineAt,40);
+    if (deadlineAt !== undefined && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(deadlineAt)||!Number.isFinite(Date.parse(deadlineAt))||new Date(Date.parse(deadlineAt)).toISOString().replace(".000Z","Z")!==deadlineAt)) throw new Error("Invalid vacancy deadline");
+    evidence.set(id, {sourceId, sourceUrl, observedAt, descriptionCheckedAt, positive, negative, relocation, status: "unverified_lead", ...(deadlineAt===undefined?{}:{deadlineAt})});
   }
   return evidence;
 }

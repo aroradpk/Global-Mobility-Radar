@@ -110,6 +110,7 @@ def snapshot(payload, now):
                      stamp[:10], family, scoring.seniority(title), 0, visa, [], families.skills(title + ' ' + text), families.required_languages(text), ''])
         evidence[uid] = {'sourceId': SOURCE, 'sourceUrl': url, 'observedAt': stamp,
                          'descriptionCheckedAt': stamp if checked else '', 'positive': pos, 'negative': neg, 'relocation': rel,
+                         'deadlineAt': expires.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
                          'status': 'unverified_lead'}
     return {'generatedAt': stamp, 'fields': FIELDS, 'rows': rows, 'evidence': evidence}
 
