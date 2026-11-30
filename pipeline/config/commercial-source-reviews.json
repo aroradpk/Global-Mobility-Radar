@@ -66,6 +66,46 @@
       "owner": "Individual employers",
       "status": "permission_required",
       "next": "employer-specific agreement; no registry activation"
+    },
+    {
+      "id": "provider:jooble-publisher",
+      "country": "DE/NL",
+      "owner": "Jooble",
+      "url": "https://jooble.org/affiliate/",
+      "status": "permission_required",
+      "access": "Application and custom XML feed; regional API keys separately",
+      "cost": "CPC/CPA publisher payout model; no GMR contract/price established",
+      "next": "Written agreement covering paid personalised email, retention and direct employer links; no contact or activation"
+    },
+    {
+      "id": "provider:techmap",
+      "country": "DE/NL",
+      "owner": "Techmap",
+      "url": "https://jobdatafeeds.com/job-api",
+      "status": "permission_required",
+      "access": "RapidAPI subscription; published basic tier 100 requests/1000 posts monthly",
+      "cost": "Advertised Pro USD 29/month; no purchase; actual terms at subscription",
+      "next": "Confirm paid alerts, permitted storage, source-link and downstream rights; verify coverage before approval"
+    },
+    {
+      "id": "employer:zalando",
+      "country": "DE",
+      "owner": "Zalando",
+      "url": "https://jobs.zalando.com/en/",
+      "status": "permission_required",
+      "access": "Public manual research; employer feed not authorised",
+      "cost": "No fee for manual viewing; feed terms/price unknown",
+      "next": "Employer-specific permission; relocation wording is conditional"
+    },
+    {
+      "id": "employer:adyen",
+      "country": "NL",
+      "owner": "Adyen",
+      "url": "https://job-boards.greenhouse.io/adyen",
+      "status": "permission_required",
+      "access": "Employer Greenhouse public postings; no commercial agreement",
+      "cost": "Feed/reuse price unknown",
+      "next": "Confirm role-level willingness, registration and permission separately"
     }
   ]
 }

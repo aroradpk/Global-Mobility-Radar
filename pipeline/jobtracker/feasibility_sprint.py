@@ -5,7 +5,7 @@ import json
 import hashlib
 import time
 from pathlib import Path
-from . import jobsearch_preview as preview
+from . import jobsearch_preview as preview, feasibility_ledger as ledger
 
 def is_expired(hit, now):
     if not isinstance(hit, dict):
@@ -44,13 +44,15 @@ def observe(getter=preview.get, now=None):
     checks = []
     rows, evidence = {}, {}
     duplicates = 0
-    tombstones, conflicts = set(), set()
+    tombstones, conflicts, removed_all, expired_all = set(), set(), set(), set()
     for query in preview.QUERIES:
         try:
             raw = preview.fetch_search(query, getter)
             snap = preview.snapshot(raw, now)
             removed_ids = {preview.SOURCE + ":" + str(h.get("id")) for h in raw["hits"] if isinstance(h,dict) and h.get("removed") is True and str(h.get("id","")).isdigit()}
             expired_ids = {preview.SOURCE + ":" + str(h.get("id")) for h in raw["hits"] if is_expired(h,now) and str(h.get("id","")).isdigit()}
+            removed_all.update(removed_ids)
+            expired_all.update(expired_ids)
             tombstones.update(removed_ids | expired_ids)
             removed = sum(isinstance(h, dict) and h.get("removed") is True for h in raw["hits"])
             expired = sum(is_expired(h, now) for h in raw["hits"])
@@ -73,7 +75,8 @@ def observe(getter=preview.get, now=None):
     report = {"source": preview.SOURCE, "country": "SE", "checkedAt": stamp, "scope": "bounded evaluation, not exhaustive",
               "checks": checks, "complete": complete, "uniqueObserved": len(rows), "duplicateObservations": duplicates, "suppressedConflictingOrClosedIds": len(suppressed),
               "seconds": round(time.monotonic()-start, 2), "commercialDelivery": False}
-    snapshot = {"generatedAt": stamp,"fields": preview.FIELDS,"rows": list(rows.values()),"evidence": evidence}
+    snapshot = {"generatedAt": stamp,"fields": preview.FIELDS,"rows": list(rows.values()),"evidence": evidence,
+                "lifecycle": {"removed": sorted(removed_all), "expired": sorted(expired_all), "conflicts": sorted(conflicts)}}
     return report, snapshot
 
 def evaluation_allowed(today):
@@ -88,15 +91,34 @@ def evaluation_allowed(today):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true")
-    parser.add_argument("--summary-only", action="store_true", help="No persisted vacancy records")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--summary-only", action="store_true", help="No persisted vacancy records")
+    modes.add_argument("--metadata-only", action="store_true", help="Private pilot ledger only; no vacancy text or snapshots")
+    modes.add_argument("--ledger-status", action="store_true", help="Read private ledger summary without network")
     args = parser.parse_args()
+    db = Path(__file__).resolve().parent.parent / "data" / "feasibility" / "observation-metadata.sqlite3"
+    if args.ledger_status:
+        if args.live:
+            parser.error("--ledger-status cannot be combined with --live")
+        print(json.dumps(ledger.status(db, dt.datetime.now(dt.timezone.utc)), sort_keys=True))
+        return
     if not args.live:
         print("Dry run; no requests made.")
         return
     if not evaluation_allowed(dt.datetime.now(dt.timezone.utc).date()):
         parser.exit(2, "Source evaluation not approved or review expired.\n")
-    report, snapshot = observe()
-    if not args.summary_only:
+    if args.metadata_only:
+        now = dt.datetime.now(dt.timezone.utc)
+        try:
+            stamp = ledger.reserve(db, now)
+        except (ValueError, OSError, ledger.sqlite3.Error) as exc:
+            parser.exit(2, "Metadata observation not started: " + type(exc).__name__ + ": " + str(exc) + "\n")
+        report, snapshot = observe(now=now)
+        report["metadataLedger"] = ledger.finish(db, stamp, report, fingerprints(snapshot),
+             {uid:e.get("deadlineAt") for uid,e in snapshot["evidence"].items()},snapshot["lifecycle"])
+    else:
+        report, snapshot = observe()
+    if not args.summary_only and not args.metadata_only:
         folder = Path(__file__).resolve().parent.parent / "data" / "feasibility"
         stamp = report["checkedAt"].replace(":", "")
         prior = sorted(p for p in folder.glob("*-snapshot.json") if p.name < stamp + "-snapshot.json")
