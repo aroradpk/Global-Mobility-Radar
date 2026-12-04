@@ -289,3 +289,7 @@ Weighted engineering estimates by gate M01–M16 respectively: 70,35,60,0,30,45,
 
 ## 1 December IST — Sprint 02 continuation
 - Reconfirmed d865a7d CI 46322159923 5/5, 989 tests, 90 browser checkpoints. Ten manual research leads examined, 5 restrictive signals/5 unresolved/0 actionable; no current live employer confirmation. Public paired Persona A search sample and four alternative source candidates documented in docs/commercial-feasibility-sprint-02.md; no source activation or spend. Local DNS still blocked. Private metadata-only ledger with daily reservation, lifecycle fingerprints and fail-closed state; CI pending. No historical data fabricated, no scheduling, no merge. Original 0/16, commercial 0/8. Prioritise permission-compatible alternatives for DE/NL; Sweden control only.
+
+
+## 5 December IST — DE/NL source proof
+- Main 0273ceb and baseline cafc465 verified; CI 46510154378 five jobs successful. New evidence commit 6a6d3e4, see docs/commercial-feasibility-sprint-02.md. Wypoon explicit overseas permit wording and IND register match, one distinct research lead, zero fully verified actionable or commercially approved leads. BA extraction restricted; Wypoon, bol and BA agreement require permission. No live API observation, runtime changes, spend, outreach or schedule. Prior 2/14 dates unchanged; missing dates not backfilled. Next confirm exact employer/country/current opening and rights, then bounded matching. All original gates retained, 0/16 and 0/8.
