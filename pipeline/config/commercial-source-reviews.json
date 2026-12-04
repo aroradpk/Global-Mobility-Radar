@@ -34,7 +34,9 @@
       "url": "https://www.arbeitsagentur.de/unternehmen/arbeitskraefte/hr-ba-xml-schnittstelle",
       "license": "agreement required",
       "status": "permission_required",
-      "next": "confirm eligibility and receive-only feed, fees, retention and commercial placement scope"
+      "next": "confirm eligibility and receive-only feed, fees, retention and commercial placement scope",
+      "access": "Contractual interface; public extraction not authorised by review",
+      "cost": "Distribution contract cost unknown"
     },
     {
       "id": "government:nl:ind",
@@ -106,6 +108,26 @@
       "access": "Employer Greenhouse public postings; no commercial agreement",
       "cost": "Feed/reuse price unknown",
       "next": "Confirm role-level willingness, registration and permission separately"
+    },
+    {
+      "id": "employer:wypoon",
+      "country": "NL",
+      "owner": "Wypoon Technologies",
+      "url": "https://jobs.lever.co/wypoon",
+      "status": "permission_required",
+      "access": "Manual public research only; employer-specific feed agreement not established",
+      "cost": "Feed and reuse quote unknown",
+      "next": "Confirm exact contracting entity, placement country, freshness and commercial retention/delivery rights"
+    },
+    {
+      "id": "employer:bol",
+      "country": "NL",
+      "owner": "bol",
+      "url": "https://careers.bol.com/en/about-bol/frequently-asked-questions/",
+      "status": "permission_required",
+      "access": "Public employer FAQ only; no authorised feed",
+      "cost": "Feed and reuse quote unknown",
+      "next": "Confirm role-level permit support and source rights"
     }
   ]
 }
