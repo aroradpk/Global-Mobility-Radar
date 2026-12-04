@@ -1,4 +1,5 @@
 import datetime as dt
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -55,3 +56,15 @@ class LedgerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             l.reserve(self.path,NOW+dt.timedelta(hours=1))
         self.assertEqual(l.status(self.path,NOW)["runs"][0]["result"],"started")
+
+    @unittest.skipUnless(os.name == "posix", "POSIX permission guard")
+    def test_status_rejects_non_private_ledger(self):
+        l.reserve(self.path,NOW)
+        self.path.chmod(0o644)
+        with self.assertRaisesRegex(ValueError,"owner-only"):
+            l.status(self.path,NOW)
+    @unittest.skipUnless(os.name == "posix", "POSIX symlink semantics")
+    def test_status_rejects_dangling_symlink(self):
+        self.path.symlink_to(self.path.parent / "missing.sqlite3")
+        with self.assertRaisesRegex(ValueError,"symlink"):
+            l.status(self.path,NOW)
