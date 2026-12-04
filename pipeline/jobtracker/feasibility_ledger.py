@@ -134,10 +134,12 @@ def status(path,now):
     today=now.astimezone(IST).date()
     runs=[]
     counts={}
+    if path.is_symlink():
+        raise ValueError("Refuse symlink ledger")
     if path.exists():
-        # Read-only URI, no implicit creation or migration.
-        if path.is_symlink():
-            raise ValueError("Refuse symlink ledger")
+        # Apply the same privacy guard to read-only status as to writes.
+        if os.name=="posix" and path.stat().st_mode & 0o077:
+            raise ValueError("Ledger permissions must be owner-only")
         with closing(sqlite3.connect(path.resolve().as_uri()+"?mode=ro",uri=True)) as db:
             runs=[dict(zip(("stamp","day","result","successes","failures","observed"),r)) for r in db.execute("SELECT stamp,day,result,successes,failures,observed FROM runs ORDER BY stamp")]
             counts=dict(db.execute("SELECT event,count(*) FROM vacancy GROUP BY event"))
